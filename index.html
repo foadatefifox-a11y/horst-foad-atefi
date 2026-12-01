@@ -218,7 +218,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #filter-dialog h2 { margin: 0 0 16px; font-size: 22px; }
     #filter-dialog button { padding: 8px 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }
     #filter-dialog form { margin-top: 14px; }
-    .filter-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .filter-options { display: grid; }
     .filter-options button[aria-pressed="true"] { background: #172117; color: #fff; }
     #filter-scope { margin: 0 0 12px; font-size: 14px; }
     #filter-settings { display: grid; gap: 9px; margin: 16px 0; }
@@ -277,18 +277,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <feFuncB type="gamma" amplitude=".52" exponent="1.85" offset="0"/>
           </feComponentTransfer>
           <feBlend in="glow" in2="photoTone" mode="screen"/>
-          <feComposite in2="SourceAlpha" operator="in"/>
-        </filter>
-        <filter id="speckled-grain" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="14"/>
-          <feColorMatrix type="saturate" values="0"/>
-          <feComponentTransfer result="speckles">
-            <feFuncR data-channel="" type="discrete" tableValues="0 .1 .45 .55 .9 1"/>
-            <feFuncG data-channel="" type="discrete" tableValues="0 .1 .45 .55 .9 1"/>
-            <feFuncB data-channel="" type="discrete" tableValues="0 .1 .45 .55 .9 1"/>
-            <feFuncA type="linear" slope="0" intercept=".62"/>
-          </feComponentTransfer>
-          <feBlend in="speckles" in2="SourceGraphic" mode="overlay"/>
           <feComposite in2="SourceAlpha" operator="in"/>
         </filter>
         <clipPath id="collage-clip"><rect x="36" y="222" width="924" height="528"/></clipPath>
@@ -369,7 +357,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <p id="filter-scope"></p>
     <div class="filter-options">
       <button type="button" data-effect="glowing-edges">Glowing Edges</button>
-      <button type="button" data-effect="speckled-grain">Speckled Grain</button>
     </div>
     <div id="filter-settings"></div>
     <footer>
@@ -596,11 +583,6 @@ const filterSettings = document.querySelector('#filter-settings');
         ['Edge brightness', 1, 100, 52],
         ['Smoothness', 0, 20, 4],
       ],
-      'speckled-grain': [
-        ['Intensity', 0, 100, 62],
-        ['Contrast', 0, 100, 50],
-        ['Grain size', 1, 10, 2],
-      ],
     };
     let filterType;
     let filterInputs = [];
@@ -657,13 +639,6 @@ const filterSettings = document.querySelector('#filter-settings');
         filter.querySelectorAll('[data-channel]').forEach(channel => {
           channel.setAttribute('slope', .3 + brightness / 13);
         });
-      } else {
-        const [intensity, contrast, size] = values;
-        filter.querySelector('feTurbulence').setAttribute('baseFrequency', 1.12 / (1 + (size - 1) * .55));
-        filter.querySelector('feFuncA').setAttribute('intercept', intensity / 100);
-        const levels = [0, .1, .45, .55, .9, 1].map(value =>
-          limit(.5 + (value - .5) * contrast / 50, 0, 1)).join(' ');
-        filter.querySelectorAll('[data-channel]').forEach(channel => channel.setAttribute('tableValues', levels));
       }
       template.parentNode.append(filter);
       return { id: filter.id, type, values };
