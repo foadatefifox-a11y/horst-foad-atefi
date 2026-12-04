@@ -186,6 +186,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     #export-dialog button:disabled { opacity: .55; }
     .export-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .export-options [data-template="transparent"] { grid-column: 1 / -1; }
     #export-status { font-size: 14px; }
     #export-status:empty { display: none; }
     #export-dialog form { margin-top: 14px; }
@@ -221,6 +222,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .filter-options { display: grid; }
     .filter-options button[aria-pressed="true"] { background: #172117; color: #fff; }
     #filter-scope { margin: 0 0 12px; font-size: 14px; }
+    #filter-settings[hidden] { display: none; }
     #filter-settings { display: grid; gap: 9px; margin: 16px 0; }
     #filter-settings label { display: grid; grid-template-columns: 100px minmax(0, 1fr) 24px; align-items: center; gap: 6px; font-size: 13px; }
     #filter-settings input { width: 100%; margin: 0; accent-color: #172117; }
@@ -301,16 +303,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <feFuncB data-channel="" type="linear" slope="4.3"/>
           </feComponentTransfer>
           <feComponentTransfer in="edgeStrength" result="neonEdge">
-            <feFuncR type="table" tableValues="0 .17 .31 .16 .04 .17 .93 1 1"/>
-            <feFuncG type="table" tableValues="0 .035 .11 .22 .68 .92 .96 .99 1"/>
-            <feFuncB type="table" tableValues="0 .33 .79 1 1 .96 .27 .73 1"/>
+            <feFuncR type="table" tableValues="0 .11 .34 .08 .15 .71 .99 1 1"/>
+            <feFuncG type="table" tableValues="0 .025 .12 .30 .79 .91 .98 .99 1"/>
+            <feFuncB type="table" tableValues="0 .23 .72 1 1 .36 .15 .92 1"/>
           </feComponentTransfer>
           <feGaussianBlur in="neonEdge" stdDeviation="1.25" result="halo"/>
           <feBlend in="neonEdge" in2="halo" mode="screen" result="glow"/>
           <feComponentTransfer in="SourceGraphic" result="photoTone">
-            <feFuncR type="gamma" amplitude=".31" exponent="2.35" offset="0"/>
-            <feFuncG type="gamma" amplitude=".31" exponent="2.35" offset="0"/>
-            <feFuncB type="gamma" amplitude=".31" exponent="2.35" offset="0"/>
+            <feFuncR type="gamma" amplitude=".22" exponent="2.55" offset="0"/>
+            <feFuncG type="gamma" amplitude=".22" exponent="2.55" offset="0"/>
+            <feFuncB type="gamma" amplitude=".22" exponent="2.55" offset="0"/>
           </feComponentTransfer>
           <feBlend in="glow" in2="photoTone" mode="screen"/>
           <feComposite in2="SourceAlpha" operator="in"/>
@@ -355,7 +357,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <foreignObject x="985" y="573" width="251" height="21">
         <div xmlns="http://www.w3.org/1999/xhtml" id="command-actions">
           <button type="button" id="undo" title="Ctrl+Z" disabled>Undo</button>
-          <button type="button" id="photo-filter">Filter</button>
         </div>
       </foreignObject>
       <foreignObject x="988" y="595" width="243" height="51">
@@ -383,21 +384,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="export-options">
       <button type="button" data-template="shirt">T-shirt</button>
       <button type="button" data-template="poster">Poster</button>
+      <button type="button" data-template="transparent">Transparent PNG</button>
     </div>
     <p id="export-status" role="status"></p>
     <form method="dialog"><button>Cancel</button></form>
   </dialog>
 
   <dialog id="filter-dialog" aria-labelledby="filter-title">
-    <h2 id="filter-title">Filter</h2>
+    <h2 id="filter-title">Glowing Edges</h2>
     <p id="filter-scope"></p>
-    <div class="filter-options">
-      <button type="button" data-effect="glowing-edges">Glowing Edges</button>
-    </div>
     <div id="filter-settings"></div>
     <footer>
-      <button type="button" id="filter-apply">Apply</button>
-      <button type="button" id="filter-clear">Clear filter</button>
+      <button type="button" id="filter-apply">Apply and continue</button>
       <form method="dialog"><button>Cancel</button></form>
     </footer>
   </dialog>
@@ -568,7 +566,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const limit = (value, min, max) => Math.max(min, Math.min(max, value));
 
     const undoButton = document.querySelector('#undo');
-    const filterButton = document.querySelector('#photo-filter');
     const filterDialog = document.querySelector('#filter-dialog');
     const photos = new WeakMap();
     const history = [];
@@ -611,8 +608,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 const filterSettings = document.querySelector('#filter-settings');
     const filterScope = document.querySelector('#filter-scope');
     const filterApply = document.querySelector('#filter-apply');
-    const filterClear = document.querySelector('#filter-clear');
-    const filterChoices = [...filterDialog.querySelectorAll('[data-effect]')];
     const filterControls = {
       'glowing-edges': [
         ['Edge width', 1, 12, 2],
@@ -627,13 +622,12 @@ const filterSettings = document.querySelector('#filter-settings');
     undoButton.addEventListener('click', undo);
 
     function currentEffect() {
-      return active ? active.effect : collageEffect;
+      return collageEffect;
     }
 
     function showFilterControls(type) {
       filterType = type;
       const current = currentEffect();
-      filterChoices.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.effect === type)));
       filterSettings.replaceChildren();
       filterInputs = filterControls[type].map(([name, min, max, initial], index) => {
         const row = document.createElement('label');
@@ -653,17 +647,6 @@ const filterSettings = document.querySelector('#filter-settings');
       });
     }
 
-    filterButton.addEventListener('click', () => {
-      filterScope.textContent = 'Applies to ' + (active ? 'the selected photo.' : 'the whole collage.');
-      filterApply.disabled = !active && !artwork.childElementCount;
-      filterClear.disabled = !currentEffect();
-      showFilterControls(currentEffect()?.type || 'glowing-edges');
-      filterDialog.showModal();
-    });
-    for (const button of filterChoices) {
-      button.addEventListener('click', () => showFilterControls(button.dataset.effect));
-    }
-
     function createEffect(type, values) {
       const template = document.getElementById(type);
       const filter = template.cloneNode(true);
@@ -680,31 +663,19 @@ const filterSettings = document.querySelector('#filter-settings');
       return { id: filter.id, type, values };
     }
 
-    function changeFilter(effect) {
-      recordChange();
-      if (active) {
-        active.effect = effect;
-        refresh();
-      } else {
-        collageEffect = effect;
+    filterApply.addEventListener('click', () => {
+      if (!artwork.childElementCount) return;
+      const values = filterInputs.map(input => Number(input.value));
+      const existing = currentEffect();
+      if (!existing || values.some((value, index) => value !== existing.values[index])) {
+        recordChange();
+        collageEffect = createEffect(filterType, values);
         applyEffect(artwork, collageEffect);
       }
       filterDialog.close();
-    }
-
-    filterApply.addEventListener('click', () => {
-      const values = filterInputs.map(input => Number(input.value));
-      const existing = currentEffect();
-      if (existing?.type === filterType && values.every((value, index) => value === existing.values[index])) {
-        filterDialog.close();
-        return;
-      }
-      changeFilter(createEffect(filterType, values));
+      exportStatus.textContent = '';
+      exportDialog.showModal();
     });
-    filterClear.addEventListener('click', () => {
-      if (currentEffect()) changeFilter(null);
-    });
-
 
     function renderPhoto(photo) {
       const { x, y, angle, scale, flipped, image, group, effect } = photo;
@@ -1001,8 +972,13 @@ const filterSettings = document.querySelector('#filter-settings');
     };
 
     document.querySelector('#export-hit').addEventListener('click', () => {
-      exportStatus.textContent = '';
-      exportDialog.showModal();
+      const hasCollage = Boolean(artwork.childElementCount);
+      filterScope.textContent = hasCollage ? 'Adjust the glow on your collage before exporting.'
+        : 'Add a photo or draw on the canvas before exporting.';
+      filterApply.disabled = !hasCollage;
+      filterSettings.hidden = !hasCollage;
+      if (hasCollage) showFilterControls('glowing-edges');
+      filterDialog.showModal();
     });
 
     async function captureCollage() {
@@ -1072,15 +1048,20 @@ const filterSettings = document.querySelector('#filter-settings');
           }
           const type = button.dataset.template;
           const template = templates[type];
-          const background = new Image();
-          background.src = template.src;
-          await background.decode();
           const result = document.createElement('canvas');
-          result.width = background.naturalWidth;
-          result.height = background.naturalHeight;
+          let fit = { x: 0, y: 0, width: collage.width, height: collage.height };
+          result.width = collage.width;
+          result.height = collage.height;
+          if (template) {
+            const background = new Image();
+            background.src = template.src;
+            await background.decode();
+            result.width = background.naturalWidth;
+            result.height = background.naturalHeight;
+            result.getContext('2d').drawImage(background, 0, 0);
+            fit = placement(collage, template.bounds, result.width, result.height);
+          }
           const context = result.getContext('2d');
-          context.drawImage(background, 0, 0);
-          const fit = placement(collage, template.bounds, result.width, result.height);
           context.imageSmoothingQuality = 'high';
           context.drawImage(collage.canvas, collage.left, collage.top, collage.width, collage.height,
             fit.x, fit.y, fit.width, fit.height);
@@ -1089,7 +1070,7 @@ const filterSettings = document.querySelector('#filter-settings');
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
-          link.download = type === 'poster' ? 'horst-poster.png' : 'horst-t-shirt.png';
+          link.download = { poster: 'horst-poster.png', shirt: 'horst-t-shirt.png', transparent: 'horst-design.png' }[type];
           document.body.append(link);
           link.click();
           link.remove();
